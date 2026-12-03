@@ -51,6 +51,8 @@ class OwnerController {
 
 	private static final String ERROR_ATTRIBUTE = "error";
 
+	private static final String OWNER_ATTRIBUTE = "owner";
+
 	private final OwnerRepository owners;
 
 	public OwnerController(OwnerRepository owners) {
@@ -62,16 +64,9 @@ class OwnerController {
 		dataBinder.setDisallowedFields("id", "*.id");
 	}
 
-	@ModelAttribute("owner")
-	public Owner findOwner(@PathVariable(name = "ownerId", required = false) Integer ownerId) {
-		return ownerId == null ? new Owner()
-				: this.owners.findById(ownerId)
-					.orElseThrow(() -> new IllegalArgumentException("Owner not found with id: " + ownerId
-							+ ". Please ensure the ID is correct " + "and the owner exists in the database."));
-	}
-
 	@GetMapping("/owners/new")
-	public String initCreationForm() {
+	public String initCreationForm(Model model) {
+		model.addAttribute(OWNER_ATTRIBUTE, new OwnerDTO());
 		return VIEWS_OWNER_CREATE_OR_UPDATE_FORM;
 	}
 
@@ -95,7 +90,8 @@ class OwnerController {
 	}
 
 	@GetMapping("/owners/find")
-	public String initFindForm() {
+	public String initFindForm(Model model) {
+		model.addAttribute(OWNER_ATTRIBUTE, new OwnerFindForm());
 		return "owners/findOwners";
 	}
 
@@ -142,7 +138,9 @@ class OwnerController {
 	}
 
 	@GetMapping("/owners/{ownerId}/edit")
-	public String initUpdateOwnerForm() {
+	public String initUpdateOwnerForm(@PathVariable("ownerId") int ownerId, Model model) {
+		Owner owner = findOwnerById(ownerId);
+		model.addAttribute(OWNER_ATTRIBUTE, OwnerDTO.from(owner));
 		return VIEWS_OWNER_CREATE_OR_UPDATE_FORM;
 	}
 
@@ -150,12 +148,12 @@ class OwnerController {
 	public String processUpdateOwnerForm(@Valid @ModelAttribute("owner") OwnerDTO ownerDto, BindingResult result,
 			@PathVariable("ownerId") int ownerId, RedirectAttributes redirectAttributes) {
 		if (result.hasErrors()) {
+			ownerDto.assignId(ownerId);
 			redirectAttributes.addFlashAttribute(ERROR_ATTRIBUTE, "There was an error in updating the owner.");
 			return VIEWS_OWNER_CREATE_OR_UPDATE_FORM;
 		}
 
-		Owner owner = this.owners.findById(ownerId)
-			.orElseThrow(() -> new IllegalArgumentException("Invalid owner identifier: " + ownerId));
+		Owner owner = findOwnerById(ownerId);
 		owner.setFirstName(ownerDto.getFirstName());
 		owner.setLastName(ownerDto.getLastName());
 		owner.setAddress(ownerDto.getAddress());
@@ -164,6 +162,12 @@ class OwnerController {
 		this.owners.save(owner);
 		redirectAttributes.addFlashAttribute("message", "Owner Values Updated");
 		return "redirect:/owners/{ownerId}";
+	}
+
+	private Owner findOwnerById(int ownerId) {
+		return this.owners.findById(ownerId)
+			.orElseThrow(() -> new IllegalArgumentException("Owner not found with id: " + ownerId
+					+ ". Please ensure the ID is correct and the owner exists in the database."));
 	}
 
 	/**
